@@ -46,7 +46,7 @@
     "@controlium/utils": ">=1.0.2"
   },
   "devDependencies": {
-    "@controlium/utils": "^1.1.0",
+    "@controlium/utils": "file:../utils",
     "@nestjs/axios": "^12.0.1",
     "@nestjs/common": "^12.1.0",
     "@nestjs/core": "^12.1.0",
