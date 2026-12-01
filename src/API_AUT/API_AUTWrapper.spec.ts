@@ -543,7 +543,7 @@ describe('API_AUTWrapper', () => {
 
       beforeEach(() => {
         aut = new API_AUTWrapper({ appName: 'PreambleTest', port: DEFAULT_PORT });
-        Settings.setContext({
+        Settings.setTestRunnerParameters({
           sourceName: 'TestProfile',
           parameters: { testAUTs: { PreambleTest: { resourcePathPreambles: { V1: '/api/v1', V2: '/api/v2' } } } },
         });
@@ -551,7 +551,7 @@ describe('API_AUTWrapper', () => {
       });
 
       afterEach(() => {
-        Settings.clearContext();
+        Settings.clearTestRunnerParameters();
       });
 
       it('switches the effective resourcePathPreamble to the named value', () => {
@@ -838,9 +838,9 @@ describe('API_AUTWrapper', () => {
 
   describe('prepareApplication / startApplication / stopApplication', () => {
 
-    /** Puts a settings block in place for Settings.get()'s profileParameterName resolution. */
+    /** Puts a settings block in place for Settings.get()'s testRunnerParameterName resolution. */
     function setAutSettings(apps: Record<string, Record<string, unknown>>): void {
-      Settings.setContext({ sourceName: 'TestProfile', parameters: { testAUTs: apps } });
+      Settings.setTestRunnerParameters({ sourceName: 'TestProfile', parameters: { testAUTs: apps } });
     }
 
     afterEach(async () => {
@@ -850,7 +850,7 @@ describe('API_AUTWrapper', () => {
       await API_AUTWrapper.stopApplication('RegistryApp').catch(() => { /* not registered — fine */ });
       await API_AUTWrapper.stopApplication('RegistryApp2').catch(() => { /* not registered — fine */ });
       await API_AUTWrapper.stopApplication('ExternalApp').catch(() => { /* not registered — fine */ });
-      Settings.clearContext();
+      Settings.clearTestRunnerParameters();
     });
 
     it('prepareApplication resolves config from settings but does not start the app', () => {
@@ -1147,7 +1147,7 @@ describe('API_AUTWrapper', () => {
     });
 
     it('closeAllAUTsAndAPIs() closes every registered AUT, from both startNewApplication() and prepareApplication()', async () => {
-      Settings.setContext({ sourceName: 'TestProfile', parameters: { testAUTs: { CreateRegApp2: { port: DEFAULT_PORT + 1 } } } });
+      Settings.setTestRunnerParameters({ sourceName: 'TestProfile', parameters: { testAUTs: { CreateRegApp2: { port: DEFAULT_PORT + 1 } } } });
       const createdHandle = makeStubHandle();
       await API_AUTWrapper.startNewApplication({
         appName: 'CreateRegApp',
@@ -1161,7 +1161,7 @@ describe('API_AUTWrapper', () => {
         closeHandler: stubCloseHandler,
       });
       await API_AUTWrapper.startApplication('CreateRegApp2');
-      Settings.clearContext();
+      Settings.clearTestRunnerParameters();
 
       await API_AUTWrapper.closeAllAUTsAndAPIs();
 
@@ -1172,7 +1172,7 @@ describe('API_AUTWrapper', () => {
     });
 
     it('closeAllAUTsAndAPIs() clears the registry even when a close() call throws, and reports every failure', async () => {
-      Settings.setContext({ sourceName: 'TestProfile', parameters: { testAUTs: { CreateRegApp2: { port: DEFAULT_PORT + 1 } } } });
+      Settings.setTestRunnerParameters({ sourceName: 'TestProfile', parameters: { testAUTs: { CreateRegApp2: { port: DEFAULT_PORT + 1 } } } });
       await API_AUTWrapper.startNewApplication({
         appName: 'CreateRegApp',
         port: DEFAULT_PORT,
@@ -1184,7 +1184,7 @@ describe('API_AUTWrapper', () => {
         closeHandler: stubCloseHandler,
       });
       await API_AUTWrapper.startApplication('CreateRegApp2');
-      Settings.clearContext();
+      Settings.clearTestRunnerParameters();
 
       await expect(API_AUTWrapper.closeAllAUTsAndAPIs()).rejects.toThrow(/failed to close 2 AUT\(s\)/);
       // Registry is still cleared despite the failures — next test (or scenario) starts clean.
@@ -1269,23 +1269,23 @@ describe('API_AUTWrapper', () => {
     });
 
     it('prepareAPI() resolves config from testAPIs settings and registers it', () => {
-      Settings.setContext({ sourceName: 'TestProfile', parameters: { testAPIs: { APIOne: { port: API_PORT, host: 'example.test' } } } });
+      Settings.setTestRunnerParameters({ sourceName: 'TestProfile', parameters: { testAPIs: { APIOne: { port: API_PORT, host: 'example.test' } } } });
       try {
         const api = API_AUTWrapper.prepareAPI('APIOne');
         expect(api.port).toBe(API_PORT);
         expect(api.host).toBe('example.test');
         expect(api.targetKind).toBe('api');
       } finally {
-        Settings.clearContext();
+        Settings.clearTestRunnerParameters();
       }
     });
 
     it('prepareAPI() throws clearly when no port is configured for it', () => {
-      Settings.setContext({ sourceName: 'TestProfile', parameters: { testAPIs: { APIOne: {} } } });
+      Settings.setTestRunnerParameters({ sourceName: 'TestProfile', parameters: { testAPIs: { APIOne: {} } } });
       try {
         expect(() => API_AUTWrapper.prepareAPI('APIOne')).toThrow(/\[APIOne\] no 'port' available/);
       } finally {
-        Settings.clearContext();
+        Settings.clearTestRunnerParameters();
       }
     });
 
@@ -1382,13 +1382,21 @@ describe('API_AUTWrapper', () => {
     const SETTINGS_PORT   = 15000;
     const SETTINGS_PORT_2 = 15001;
 
-    /** Puts a settings block in place for Settings.get()'s profileParameterName resolution. */
+    /** Puts a settings block in place for Settings.get()'s testRunnerParameterName resolution. */
     function setAutSettings(prefixKey: string, apps: Record<string, Record<string, unknown>>): void {
-      Settings.setContext({ sourceName: 'TestProfile', parameters: { [prefixKey]: apps } });
+      Settings.setTestRunnerParameters({ sourceName: 'TestProfile', parameters: { [prefixKey]: apps } });
     }
 
     afterEach(() => {
-      Settings.clearContext();
+      Settings.clearTestRunnerParameters();
+      // Settings.get registers 'SettingsApp.port' (etc.) scoped 'perTest' — in a real test
+      // run, LifecycleHooks.afterTest() deletes every 'perTest' registration between tests
+      // (see lifecycle.ts); this file exercises loadSettings() directly, bypassing that hook,
+      // so it must clear the same state itself. Without this, 'uses a configurable settings
+      // prefix via env var' below — same appName, a different testRunnerParameterName — would
+      // collide with every other test here's identical-appName-but-testAUTs-prefixed
+      // registration and throw SettingsConflictError instead of resolving.
+      Settings.testClear();
       delete process.env.CONTROLIUM_AUT_SETTINGS_PREFIX;
     });
 
@@ -1465,12 +1473,17 @@ describe('API_AUTWrapper', () => {
 
       aut.loadSettings();
 
-      // Only the per-field calls _resolveAndLogSetting makes (profileParameterName under
+      // Only the per-field calls _resolveAndLogSetting makes (testRunnerParameterName under
       // this app's own testAUTs base) — excludes the unrelated settings-prefix
-      // resolution (CONTROLIUM_AUT_SETTINGS_PREFIX), which has no profileParameterName at all.
+      // resolution (CONTROLIUM_AUT_SETTINGS_PREFIX), which has no testRunnerParameterName at all.
+      // Settings.get is overloaded (full form takes 4 args, name-only form takes 1-2), so
+      // getSettingSpy.mock.calls is typed as a union of both tuple shapes — indexing [2]
+      // directly still inherits that union (TypeScript doesn't know every call this test
+      // actually captures is the full form), so the cast goes via `unknown[]` first to drop
+      // the tuple shape entirely before reading index 2.
       const perFieldCalls = getSettingSpy.mock.calls
-        .map(([, , sources]) => sources as { profileParameterName?: string; notFoundIsExpected?: boolean })
-        .filter((sources) => sources.profileParameterName?.includes('.SettingsApp.'));
+        .map((call) => (call as unknown[])[2] as { testRunnerParameterName?: string; notFoundIsExpected?: boolean })
+        .filter((sources) => sources.testRunnerParameterName?.includes('.SettingsApp.'));
       expect(perFieldCalls.length).toBeGreaterThan(0);
       for (const sources of perFieldCalls) {
         expect(sources.notFoundIsExpected).toBe(true);

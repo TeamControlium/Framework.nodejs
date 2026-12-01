@@ -4,5 +4,3 @@
 // @controlium/utils (see project_controlium_framework memory, fixed 2026-09-29).
 export { API_AUTWrapper } from './API_AUT/API_AUTWrapper.js';
 export { LifecycleHooks } from './lifecycle.js';
-export { SettingsRegistry } from './settingsRegistry.js';
-export type { SettingDefinition } from './settingsRegistry.js';

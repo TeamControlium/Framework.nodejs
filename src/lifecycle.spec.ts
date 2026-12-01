@@ -2,7 +2,6 @@ import { Detokeniser, Log, Logger, Settings, Utils } from '@controlium/utils';
 
 import { API_AUTWrapper } from './API_AUT/API_AUTWrapper';
 import { LifecycleHooks } from './lifecycle';
-import { SettingsRegistry } from './settingsRegistry';
 
 describe('lifecycle', () => {
 
@@ -67,68 +66,61 @@ describe('lifecycle', () => {
     });
   });
 
-  describe("SettingsRegistry.resolve('Log Level')", () => {
+  describe("Settings.get('Log Level')", () => {
 
     afterEach(() => {
       delete process.env.TEST_LOG_LEVEL;
+      Settings.clearTestRunnerParameters();
     });
 
     it('applies the built-in default (Framework Debug) when no overriding source is set', () => {
-      expect(SettingsRegistry.resolve<string>('Log Level')).toBe('Framework Debug');
+      expect(Settings.get<string>('Log Level').value).toBe('Framework Debug');
     });
 
     it('resolves from the TEST_LOG_LEVEL env var', () => {
       process.env.TEST_LOG_LEVEL = 'Test Information';
-      expect(SettingsRegistry.resolve<string>('Log Level')).toBe('Test Information');
+      expect(Settings.get<string>('Log Level').value).toBe('Test Information');
     });
 
-    it('resolves from Settings context profile parameters ($.logLevel) when no env var is set', () => {
-      Settings.setContext({ sourceName: 'test', parameters: { logLevel: 'Warning' } });
-      try {
-        expect(SettingsRegistry.resolve<string>('Log Level')).toBe('Warning');
-      } finally {
-        Settings.clearContext();
-      }
+    it('resolves from test runner parameters ($.logLevel) when no env var is set', () => {
+      Settings.setTestRunnerParameters({ sourceName: 'test', parameters: { logLevel: 'Warning' } });
+      expect(Settings.get<string>('Log Level').value).toBe('Warning');
     });
 
-    it('an env var takes precedence over profile parameters', () => {
+    it('an env var takes precedence over test runner parameters', () => {
       process.env.TEST_LOG_LEVEL = 'Error';
-      Settings.setContext({ sourceName: 'test', parameters: { logLevel: 'Warning' } });
-      try {
-        expect(SettingsRegistry.resolve<string>('Log Level')).toBe('Error');
-      } finally {
-        Settings.clearContext();
-      }
+      Settings.setTestRunnerParameters({ sourceName: 'test', parameters: { logLevel: 'Warning' } });
+      expect(Settings.get<string>('Log Level').value).toBe('Error');
     });
   });
 
-  describe("SettingsRegistry.resolve('Log Max Lines')", () => {
+  describe("Settings.get('Log Max Lines per message')", () => {
 
     afterEach(() => {
       delete process.env.TEST_LOG_MAX_LINES;
     });
 
     it('applies the built-in default (200) when no overriding source is set', () => {
-      expect(SettingsRegistry.resolve<number>('Log Max Lines')).toBe(200);
+      expect(Settings.get<number>('Log Max Lines per message').value).toBe(200);
     });
 
     it('parses a numeric value that comes back as a string from an env var', () => {
       process.env.TEST_LOG_MAX_LINES = '500';
-      expect(SettingsRegistry.resolve<number>('Log Max Lines')).toBe(500);
+      expect(Settings.get<number>('Log Max Lines per message').value).toBe(500);
     });
 
     it('rejects a resolved value below 3', () => {
       process.env.TEST_LOG_MAX_LINES = '2';
-      expect(() => SettingsRegistry.resolve<number>('Log Max Lines')).toThrow(/must be an integer >= 3/);
+      expect(() => Settings.get<number>('Log Max Lines per message')).toThrow(/must be an integer >= 3/);
     });
 
     it('rejects a non-numeric resolved value', () => {
       process.env.TEST_LOG_MAX_LINES = 'not-a-number';
-      expect(() => SettingsRegistry.resolve<number>('Log Max Lines')).toThrow(/must be an integer >= 3/);
+      expect(() => Settings.get<number>('Log Max Lines per message')).toThrow(/must be an integer >= 3/);
     });
   });
 
-  describe("SettingsRegistry.resolve('Default Step Timeout')", () => {
+  describe("Settings.get('Default Step Timeout')", () => {
 
     afterEach(() => {
       delete process.env.TEST_STEP_TIMEOUT;
@@ -136,31 +128,31 @@ describe('lifecycle', () => {
     });
 
     it('applies the built-in default (30000) when no overriding source is set', () => {
-      expect(SettingsRegistry.resolve<number>('Default Step Timeout')).toBe(30000);
+      expect(Settings.get<number>('Default Step Timeout').value).toBe(30000);
     });
 
     it('applies a caller-supplied default value via overrides', () => {
-      expect(SettingsRegistry.resolve<number>('Default Step Timeout', { defaultValue: 5000 })).toBe(5000);
+      expect(Settings.get<number>('Default Step Timeout', { defaultValue: 5000 }).value).toBe(5000);
     });
 
     it('resolves from the TEST_STEP_TIMEOUT env var by default', () => {
       process.env.TEST_STEP_TIMEOUT = '12345';
-      expect(SettingsRegistry.resolve<number>('Default Step Timeout')).toBe(12345);
+      expect(Settings.get<number>('Default Step Timeout').value).toBe(12345);
     });
 
     it('a caller can override the env var name entirely via overrides (e.g. a driver with its own established convention)', () => {
       process.env.CUCUMBER_STEP_TIMEOUT = '98765';
-      expect(SettingsRegistry.resolve<number>('Default Step Timeout', { processEnvName: 'CUCUMBER_STEP_TIMEOUT' })).toBe(98765);
+      expect(Settings.get<number>('Default Step Timeout', { processEnvName: 'CUCUMBER_STEP_TIMEOUT' }).value).toBe(98765);
     });
 
     it('rejects a resolved value that is not a valid number', () => {
       process.env.TEST_STEP_TIMEOUT = 'not-a-number';
-      expect(() => SettingsRegistry.resolve<number>('Default Step Timeout')).toThrow(/must be a positive finite number/);
+      expect(() => Settings.get<number>('Default Step Timeout')).toThrow(/must be a positive finite number/);
     });
 
     it('rejects a non-positive resolved value', () => {
       process.env.TEST_STEP_TIMEOUT = '0';
-      expect(() => SettingsRegistry.resolve<number>('Default Step Timeout')).toThrow(/must be a positive finite number/);
+      expect(() => Settings.get<number>('Default Step Timeout')).toThrow(/must be a positive finite number/);
     });
   });
 
@@ -191,8 +183,14 @@ describe('lifecycle', () => {
     // afterTest owns clearing every per-test, framework-level ambient static — a driver's
     // own Before-side wiring only ever sets these, never clears them, so a test must never
     // be able to leak this state into whatever runs next regardless of which driver is in use.
-    it('clears the Settings context', async () => {
-      const clearSpy = vi.spyOn(Settings, 'clearContext');
+    it('clears the test-runner-parameters binding', async () => {
+      const clearSpy = vi.spyOn(Settings, 'clearTestRunnerParameters');
+      await LifecycleHooks.afterTest();
+      expect(clearSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("clears Settings' own per-test registration/override cache via testClear()", async () => {
+      const clearSpy = vi.spyOn(Settings, 'testClear');
       await LifecycleHooks.afterTest();
       expect(clearSpy).toHaveBeenCalledTimes(1);
     });
@@ -227,9 +225,10 @@ describe('lifecycle', () => {
       expect(clearSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('clears Settings before its own logging, closes registered AUTs (and clears any pending override) next, logs the active-resources diagnostic and outstanding-promise state after that, and the Logger callback last — so its own log lines are still captured by whatever callback was active', async () => {
+    it('clears Settings (test-runner-parameters binding, then its own registration/override cache) before its own logging, closes registered AUTs (and clears any pending override) next, logs the active-resources diagnostic and outstanding-promise state after that, and the Logger callback last — so its own log lines are still captured by whatever callback was active', async () => {
       const callOrder: string[] = [];
-      vi.spyOn(Settings, 'clearContext').mockImplementation(() => callOrder.push('settings'));
+      vi.spyOn(Settings, 'clearTestRunnerParameters').mockImplementation(() => callOrder.push('clearTestRunnerParameters'));
+      vi.spyOn(Settings, 'testClear').mockImplementation(() => callOrder.push('testClear'));
       vi.spyOn(API_AUTWrapper, 'closeAllAUTsAndAPIs').mockImplementation(async () => { callOrder.push('autclose'); });
       vi.spyOn(API_AUTWrapper, 'clearNextRequestHeaders').mockImplementation(() => { callOrder.push('nextreqclear'); });
       vi.spyOn(Log, 'writeLine').mockImplementation(() => callOrder.push('log') as unknown as void);
@@ -237,7 +236,7 @@ describe('lifecycle', () => {
 
       await LifecycleHooks.afterTest();
 
-      expect(callOrder).toEqual(['settings', 'autclose', 'nextreqclear', 'log', 'log', 'logger']);
+      expect(callOrder).toEqual(['clearTestRunnerParameters', 'testClear', 'autclose', 'nextreqclear', 'log', 'log', 'logger']);
     });
   });
 });

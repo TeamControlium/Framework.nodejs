@@ -1027,10 +1027,12 @@ export class API_AUTWrapper<Handle = unknown> {
     // scalar-oriented apply logic — resolved and logged inline instead, at the same two
     // fixed tiers as everything else in this trail (TestDebug outcome, FrameworkInformation
     // source), just with its own shape.
-    const resourcePathPreamblesResult = Settings.get<Record<string, string>>(LogLevels.FrameworkInformation, 'resourcePathPreambles', {
-      profileParameterName: `${base}.resourcePathPreambles`,
-      notFoundIsExpected: true,
-    });
+    const resourcePathPreamblesResult = Settings.get<Record<string, string>>(
+      LogLevels.FrameworkInformation,
+      `${this._appName}.resourcePathPreambles`,
+      { testRunnerParameterName: `${base}.resourcePathPreambles`, notFoundIsExpected: true },
+      'perTest'
+    );
     if (Utils.isUndefined(resourcePathPreamblesResult.value)) {
       Log.writeLine(LogLevels.TestDebug, `[${this._appName}] setting 'resourcePathPreambles' not configured`);
     } else {
@@ -1073,8 +1075,15 @@ export class API_AUTWrapper<Handle = unknown> {
    *   anyone who wants the per-field breakdown without the framework-internal detail
    *   below.
    * - `FrameworkInformation` — `Settings.get`'s own line, carrying *where* the value
-   *   actually came from (env var / npm config / profile / default) — framework-tier
-   *   detail, not test-authoring signal.
+   *   actually came from (env var / npm config / test runner parameter / default) —
+   *   framework-tier detail, not test-authoring signal.
+   *
+   * Registers under `${this._appName}.${field}`, not bare `field` — `'host'`/`'port'`/etc.
+   * would otherwise collide across every AUT/API a suite configures (same field name,
+   * different `testRunnerParameterName` per instance), which `Settings.get`'s own
+   * same-name-different-sources conflict check would reject. Scope `'perTest'` — an AUT/API
+   * is torn down and re-registered fresh every test (`closeAllAUTsAndAPIs`), so this
+   * recipe's natural lifetime is one test, not the whole suite.
    */
   private _resolveAndLogSetting(base: string, field: string): { value: unknown; source: string } {
     // notFoundIsExpected: true — every caller of this method (loadSettings, below) already
@@ -1083,7 +1092,12 @@ export class API_AUTWrapper<Handle = unknown> {
     // message). Settings.get's generic "Unable to determine value" Error would otherwise
     // fire for every one of these on every single ordinary, expected "not overridden via
     // settings" outcome.
-    const result = Settings.get<unknown>(LogLevels.FrameworkInformation, field, { profileParameterName: `${base}.${field}`, notFoundIsExpected: true });
+    const result = Settings.get<unknown>(
+      LogLevels.FrameworkInformation,
+      `${this._appName}.${field}`,
+      { testRunnerParameterName: `${base}.${field}`, notFoundIsExpected: true },
+      'perTest'
+    );
     if (Utils.isUndefined(result.value)) {
       Log.writeLine(LogLevels.TestDebug, `[${this._appName}] setting '${field}' not configured`);
     } else {
