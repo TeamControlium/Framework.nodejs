@@ -2503,10 +2503,9 @@ describe('API_AUTWrapper', () => {
       });
     });
 
-    // Regression coverage for the removal of automatic detokenisation: request() used to
-
-    // request() for why. A token-shaped value must survive untouched everywhere it could
-    // appear, so a future change doesn't silently reintroduce automatic resolution here.
+    // Regression coverage for the removal of automatic detokenisation — see request()'s
+    // own doc comment for why. A token-shaped value must survive untouched everywhere it
+    // could appear, so a future change doesn't silently reintroduce automatic resolution.
     describe('no automatic token resolution', () => {
 
       const TOKEN = '[[setting|processEnvName: "DOES_NOT_EXIST_XYZ", defaultValue: "world"]]';

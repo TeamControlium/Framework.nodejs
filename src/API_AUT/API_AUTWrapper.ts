@@ -55,7 +55,7 @@ import { resolveAPISettingsPrefix, resolveAUTSettingsPrefix } from './settingsBl
  * keeps `API_AUTWrapper` genuinely framework-agnostic — it never assumes the
  * handle has particular methods on it.
  *
- * ### Typical usage — single AUT (e.g. in a Cucumber hook file)
+ * ### Typical usage — single AUT (e.g. in a test-runner driver's own hook file)
  *
  * ```typescript
  * import { API_AUTWrapper } from '@controlium/framework';
@@ -146,7 +146,7 @@ import { resolveAPISettingsPrefix, resolveAUTSettingsPrefix } from './settingsBl
  * {@link startNewApplication} starts the AUT immediately and takes its config inline. For a
  * suite that wants config resolved from settings (per-environment profiles, env vars, npm
  * package config — see {@link loadSettings}) and the AUT's actual start to be its own visible,
- * logged test action — e.g. a Cucumber step — use {@link prepareApplication} and
+ * logged test action — e.g. a named step in a driver's own test file — use {@link prepareApplication} and
  * {@link startApplication} instead:
  *
  * ```typescript
@@ -219,7 +219,7 @@ export class API_AUTWrapper<Handle = unknown> {
    * {@link prepareApplication} does (see {@link getApplication}/{@link closeAllAUTsAndAPIs}).
    *
    * The caller is responsible for choosing `port` — including offsetting it to
-   * avoid collisions when tests run in parallel (e.g. multiple Cucumber/Vitest
+   * avoid collisions when tests run in parallel (e.g. multiple test-runner
    * workers each starting their own copy of the AUT). Loading any `.env` file
    * the bootstrapper depends on is also the caller's responsibility, before
    * calling `startNewApplication()`.
@@ -301,9 +301,8 @@ export class API_AUTWrapper<Handle = unknown> {
    * Splitting "resolve config and register the handler functions" from "actually start the
    * process" exists so a suite can prepare every named application it needs up front (e.g.
    * once per scenario, in a `Before` hook) while leaving *when* each one actually starts to
-   * something more granular and visible — e.g. a Cucumber step like
-   * `Given Application [<name>] is running`, where the step itself is what starts the AUT,
-   * rather than a hook silently doing it ahead of time.
+   * something more granular and visible — e.g. a named test step whose own execution is
+   * what starts the AUT — rather than a hook silently doing it ahead of time.
    *
    * Unlike {@link startNewApplication}, `host`/`port`/`protocol`/`requestTimeout`/`proxy`/
    * `autHandlerTimeout`/`resourcePathPreamble` are never supplied inline here — they come
@@ -376,7 +375,7 @@ export class API_AUTWrapper<Handle = unknown> {
    * Starts the named application previously configured by {@link prepareApplication} —
    * invokes its bootstrapper and brings it up. Separate from {@link prepareApplication} so
    * "this AUT is now running" can be a visible, logged test action in its own right (e.g. a
-   * Cucumber step) rather than something a hook already did silently before the test even
+   * named test step) rather than something a hook already did silently before the test even
    * began.
    *
    * Calling this again for an already-running app restarts it — {@link _startAUT} already
@@ -436,7 +435,7 @@ export class API_AUTWrapper<Handle = unknown> {
    *   pass `undefined` — to mean "the AUT": this resolves to the single currently-registered
    *   instance, which only works when exactly one is registered. With zero or more than one,
    *   there is nothing a bare "AUT" could mean unambiguously, so this throws rather than
-   *   guessing which one — e.g. for a Cucumber step wired to accept either `AUT` or
+   *   guessing which one — e.g. for a driver's own step wired to accept either `AUT` or
    *   `[<name>]` as its target.
    * @returns The registered instance.
    * @throws {Error} If `appName` is given but nothing is registered under that name; or if
@@ -585,7 +584,7 @@ export class API_AUTWrapper<Handle = unknown> {
 
   /**
    * Resolves a step/runner's `AUT` / `API` / `[name]` target text into the registered
-   * {@link API_AUTWrapper} instance it refers to — runner-agnostic, so `@controlium/cucumber`'s
+   * {@link API_AUTWrapper} instance it refers to — runner-agnostic, so `@controlium/cucumberdriver`'s
    * (and any future runner's) step-defs just call it rather than duplicating this three-way
    * dispatch themselves. See `namedAUTsAndAPIs.ts`'s own implementation for the full
    * `'AUT'`/`'API'`/`[name]` dispatch logic.
@@ -614,7 +613,8 @@ export class API_AUTWrapper<Handle = unknown> {
    *   **raw, unresolved** `ValueExpression.parse` source text per key, resolved lazily at the
    *   moment {@link request} actually consumes it — see `oneShotNextRequestOverrides.ts`'s
    *   own doc comment for why. A key here always wins over the same key in `headers` once
-   *   resolved, matching `@controlium/cucumber`'s own convention for same-key precedence.
+   *   resolved — the same last-wins-on-collision rule this framework uses consistently
+   *   wherever two header/query-param sources merge.
    * @throws {Error} If `headers` is not a non-null object.
    */
   public static setNextRequestHeaders(headers: APIUtils.HTTPHeaders | null, dataTableValueExpressions?: Record<string, string>): void {
@@ -1464,9 +1464,10 @@ export class API_AUTWrapper<Handle = unknown> {
     // path, headers, query string, body all go out exactly as given. Automatic,
     // unconditional detokenisation here (and in setHeaders/mergeHeaders/setQueryParams/
     // mergeQueryParams, and the one-shot next-request overrides) was removed deliberately:
-    // the original "JIT, at the one point every outgoing request is guaranteed to pass
-    // through" design proved problematic in practice — see the root ecosystem CLAUDE.md's
-    // passing it in here.
+    // resolving every outgoing value automatically meant a test could never send a literal
+    // value that merely looks like a token, even when that was the actual point (a
+    // malformed-request test, say). Resolution is opt-in now — a test-runner driver's own
+    // step vocabulary decides when to resolve; this method never does it unconditionally.
     //
     // Session/one-shot query params become a query-string fragment; combined with
     // options.queryString (if also given), never one overriding the other (see
@@ -1805,10 +1806,11 @@ export namespace API_AUTWrapper {
      *
      * Deliberately just a plain string, not a `'json'`/`'xml'`/`'yaml'` enum — this class
      * has no opinion on what body "kinds" exist or which MIME type each maps to; that's
-     * the caller's own policy (e.g. `cucumber`'s Gherkin wording and its own
-     * `APIUtils.APPLICATION_JSON`/`APPLICATION_XML`/`APPLICATION_YAML` constants), not this
-     * framework's. This option is deliberately just the primitive "set this if nothing
-     * else already did" — the kind→MIME-type mapping lives entirely at the caller.
+     * the caller's own policy — e.g. a driver's own Gherkin (or equivalent) wording,
+     * mapped by the caller onto `APIUtils.APPLICATION_JSON`/`APPLICATION_XML`/
+     * `APPLICATION_YAML` — not this framework's. This option is deliberately just the
+     * primitive "set this if nothing else already did" — the kind→MIME-type mapping
+     * lives entirely at the caller.
      */
     contentType?: string;
     /**

@@ -1,0 +1,4 @@
+# Ensure we have the AGENTS.md so consuming Test Suites can use it.
+!/docs/
+/docs/*
+!/docs/consumer/

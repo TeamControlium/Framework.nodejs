@@ -9,7 +9,7 @@
 ecosystem, built on [`@controlium/utils`](https://github.com/TeamControlium/Utilities.nodejs).
 `API_AUTWrapper` (API-level AUT testing) is the only wrapper that exists today;
 `Browser_AUTWrapper` (browser/UI AUT support) is not started. Test-runner-agnostic by design —
-`@controlium/cucumber` wires this package's lifecycle functions into Cucumber-JS, but nothing
+`@controlium/cucumberdriver` wires this package's lifecycle functions into Cucumber-JS, but nothing
 here assumes Cucumber is the only consumer.
 
 ## Requirements
@@ -32,11 +32,11 @@ import { API_AUTWrapper, beforeSuite, afterSuite, beforeTest, afterTest } from '
 
 | Export | What it does |
 |---|---|
-| `API_AUTWrapper` | Manages HTTP targets for API-level testing — either an AUT/s this process itself bootstraps, make API requests against, and later closes (`startNewApplication`/`prepareApplication`+`startApplication`), and/or API endpoints requests sent to and responses received from (`registerAPI`/`prepareAPI`). Instances of either kind coexist, named in one shared registry. Suite-wide registry/leak cleanup available with per-endpoint instance methods covering session config (headers, query params, resource-path), issuing requests and reading back recorded responses, and a liveness checks. All safe and without endpoint health assumptions. |
+| `API_AUTWrapper` | Manages HTTP targets for API-level testing — either an AUT this process itself bootstraps, requests against, and later closes (`startNewApplication`/`prepareApplication`+`startApplication`), or an API endpoint requests are sent to and responses read back from (`registerAPI`/`prepareAPI`). Instances of either kind coexist, named in one shared registry. Suite-wide registry/leak cleanup, plus per-endpoint instance methods covering session config (headers, query params, resource-path), issuing requests, reading back recorded responses, and a liveness check — all regardless of endpoint health. |
 | `LifecycleHooks` | Runner-agnostic `beforeSuite`/`afterSuite`/`beforeTest`/`afterTest` static methods test-runner drivers can call from own native hooks. |
 | `SettingsRegistry` | Declarative catalogue of cross-cutting settings (env var → npm config → profile parameter → default) — `register()` once per setting, `resolve()` from any call site, so every caller resolves the same setting the same way. `lifecycle.ts` registers the framework's own settings (Log Level, Log Max Lines, Default Step Timeout) at module load. |
 
-### Typical usage — single AUT (e.g. in a Cucumber hook file)
+### Typical usage — single AUT
 
 ```ts
 import { API_AUTWrapper } from '@controlium/framework';
@@ -45,34 +45,36 @@ import { AppModule }       from '../src/app.module';
 
 let api: API_AUTWrapper<INestApplication>;
 
-Before(async () => {
-  api = await API_AUTWrapper.startNewApplication({
-    appName: 'MyAPI',
-    port: 3000,
-    bootstrapper: async (port) => {
-      const app = await NestFactory.create(AppModule);
-      await app.listen(port);
-      return app;
-    },
-    closeHandler:  (app) => app.close(),
-    getUrlHandler: (app) => app.getUrl(),
-  });
-
-  api.setHeaders({ Authorization: `Bearer ${token}` });
+// Call from whatever "before each test" hook your test-runner driver provides.
+api = await API_AUTWrapper.startNewApplication({
+  appName: 'MyAPI',
+  port: 3000,
+  bootstrapper: async (port) => {
+    const app = await NestFactory.create(AppModule);
+    await app.listen(port);
+    return app;
+  },
+  closeHandler:  (app) => app.close(),
+  getUrlHandler: (app) => app.getUrl(),
 });
 
-When('I GET /users', async () => {
-  await api.request('GET', '/users');
-});
+api.setHeaders({ Authorization: `Bearer ${token}` });
 
-Then('the response status is {int}', (status: number) => {
-  expect(api.lastResponse.status).toBe(status);
-});
+// Drive the AUT from wherever your own tests live.
+await api.request('GET', '/users');
+expect(api.lastResponse.status).toBe(200);
 
-After(async () => {
-  await api.close();
-});
+// Call from whatever "after each test" hook your test-runner driver provides.
+await api.close();
 ```
+
+## Building a consuming test suite?
+
+An AI agent (or developer) building a test suite against this package should read
+[`docs/consumer/AGENTS.md`](./docs/consumer/AGENTS.md) first — it covers capability
+(what's buildable today vs. not), `API_AUTWrapper` bootstrapping, and lifecycle wiring.
+Ships with the published package (`node_modules/@controlium/framework/docs/consumer/
+AGENTS.md`), separate from this README's own quick-reference usage above.
 
 ## Design principles
 

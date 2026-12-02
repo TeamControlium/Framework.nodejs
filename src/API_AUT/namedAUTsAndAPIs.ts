@@ -95,7 +95,7 @@ export function findOnlyRegisteredAPI(): API_AUTWrapper {
 
 /**
  * Resolves a step/runner's `AUT` / `API` / `[name]` target text into the registered
- * `API_AUTWrapper` instance it refers to — runner-agnostic, so `@controlium/cucumber`'s (and
+ * `API_AUTWrapper` instance it refers to — runner-agnostic, so `@controlium/cucumberdriver`'s (and
  * any future runner's) step-defs just call it rather than duplicating this three-way dispatch
  * themselves.
  *
@@ -149,7 +149,7 @@ export function findAUTOrAPIByTargetText(targetText: string): API_AUTWrapper {
  *
  * Both registries are cleared *before* any `close()` call settles, not after — so even if
  * closing one AUT throws, the next test still starts with zero AUTs/APIs registered. Every
- * failure is still collected and reported (not just the first) so a flaky/broken
+ * failure is still collected and reported (not just the first) so an unreliable or broken
  * `closeHandler` is never silently swallowed.
  *
  * APIs never have a handle/closeHandler — nothing to await-close, just drop the registration

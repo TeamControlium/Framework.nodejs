@@ -29,7 +29,7 @@ function castToStrictBoolean(settingName: string): (raw: unknown, source: string
 /**
  * Registered once, at module load, so every call site — {@link LifecycleHooks.beforeTest}
  * itself, and a driver's own mid-scenario "reset logging level to settings" step (e.g.
- * `@controlium/cucumber`'s `housekeeping/logging.steps.ts`) — resolves this exact recipe,
+ * `@controlium/cucumberdriver`'s `housekeeping/logging.steps.ts`) — resolves this exact recipe,
  * never a copy-pasted one that could drift. Env var name (`TEST_LOG_LEVEL`), npm config name
  * (`testLogLevel`), and default (`'Framework Debug'`) are deliberately plain, runner-neutral
  * names — nothing Cucumber- (or any other runner-) specific about any of them. Scope
@@ -118,7 +118,7 @@ Settings.get<boolean>(LogLevels.FrameworkInformation, 'Log abort test if fails',
  * something that varies per scenario. Every runner has some equivalent of "default timeout
  * for a test/step" (Cucumber-JS's `setDefaultTimeout`, Jest's `jest.setTimeout`, Vitest's
  * `testTimeout` config) — this registration resolves the *value*; applying it via whichever
- * runner-specific API is each driver's own job (e.g. `@controlium/cucumber`'s
+ * runner-specific API is each driver's own job (e.g. `@controlium/cucumberdriver`'s
  * `wireCucumberStepTimeout`), which passes its own env-var/npm-config naming via
  * `Settings.get`'s own name-only `overrides` parameter rather than adopting this
  * registration's generic defaults. `cast` enforces "positive finite number."
@@ -137,10 +137,9 @@ Settings.get<number>(LogLevels.FrameworkInformation, 'Default Step Timeout', {
 }, 'perSuite');
 
 /**
- * The runner-agnostic lifecycle contract test-runner drivers wire into their runner's native
- * hooks. See `docs/design/test-runner-interface.md` for the design rationale: these are
- * plain static methods, not an interface anything must implement — a Cucumber suite calls
- * them from `BeforeAll`/`Before`/`After`/`AfterAll`, a Jest suite from
+ * Runner-agnostic lifecycle contract test-runner drivers wire into their runner's native
+ * hooks. Plain static methods, not an interface anything must implement — a Cucumber suite
+ * calls them from `BeforeAll`/`Before`/`After`/`AfterAll`, a Jest suite from
  * `beforeAll`/`beforeEach`/`afterEach`/`afterAll`, and so on. `@controlium/framework` never
  * imports or references any test runner's types.
  */
@@ -246,9 +245,8 @@ export class LifecycleHooks {
    * duration of one test MUST be cleared here, unconditionally — not left to each driver to
    * remember independently. `Settings`/`Logger`'s own *setters* stay driver-specific (they
    * need the runner's own World/test-runner-parameters, which this function structurally
-   * never receives — see `docs/design/test-runner-interface.md`), but clearing needs nothing
-   * runner-specific, so it belongs here, once, covering every current and future driver for
-   * free.
+   * never receives), but clearing needs nothing runner-specific, so it belongs here, once,
+   * covering every current and future driver for free.
    *
    * Ordering is deliberate: `Settings.clearTestRunnerParameters()` then `Settings.testClear()`
    * run first (matching the ordering a driver's own wiring previously handled by hand —

@@ -10,9 +10,9 @@ const DEFAULT_SETTINGS_PREFIX = 'testAUTs';
  * problem: the prefix has to be known before anything can look inside those parameters for it.
  *
  * Always logged at `FrameworkDebug` — which prefix convention is in play is rarely-changed,
- * deep framework infrastructure, essentially never test-authoring signal, so it's the
- * quietest tier of `loadSettings`'s whole resolution trail, not something a caller can
- * promote by passing a louder level in. Scope `'perSuite'` — this recipe is a fixed literal
+ * deep framework infrastructure, not test-authoring signal, so it's the quietest tier of
+ * `loadSettings`'s whole resolution trail, not something a caller can promote by passing
+ * a louder level in. Scope `'perSuite'` — this recipe is a fixed literal
  * every call, supplied once per AUT/API instance but never varying, so it's the same recipe
  * no matter how many AUTs/APIs a suite configures.
  */

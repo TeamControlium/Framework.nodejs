@@ -3,8 +3,8 @@ import { APIUtils, JsonUtils, Log, LogLevels, Utils, ValueExpression } from '@co
 /**
  * Resolves a one-shot override's raw `dataTableValueExpressions` source text (unresolved
  * `ValueExpression.parse` input, staged below) into actual values — `file:` source
- * included, same as `@controlium/cucumber`'s own session-level DataTable handling, just
- * resolved here, at consumption time, instead of at step-definition time. Cast verbs
+ * included — resolved here, at consumption time, rather than wherever a driver's own
+ * tabular input was first staged. Cast verbs
  * (`number:`/`boolean:`/`json:`) are deliberately disabled (`allowCastVerbs: false`) — a
  * header/query-param value only ever ends up as text on the wire regardless, so a cast
  * either buys nothing (`number:42` and plain `42` produce identical wire text) or actively

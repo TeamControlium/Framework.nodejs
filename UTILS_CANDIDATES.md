@@ -97,8 +97,9 @@ in `src/API_AUTWrapper.ts`, not touching `@controlium/utils` at all.
 **Known, deliberately-deferred gap (2026-10-08): genuinely duplicated request
 headers (two separate `Key: value` lines with the same `Key`, not comma-joined)
 are impossible via `API_AUTWrapper.request()` today** — surfaced while
-reviewing the cucumber step library's header-configuration steps
-(`Requests to AUT will [replace|include] header data ...`) for completeness.
+reviewing the cucumber driver's header-configuration steps
+(`Given request headers for (AUT|[name]) are [replaced|merged] with/using ...`)
+for completeness.
 Also **not** a Utils candidate — `@controlium/utils` already has everything
 needed, just not wired up through this repo:
 

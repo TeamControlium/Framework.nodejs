@@ -21,7 +21,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "docs/consumer"
   ],
   "scripts": {
     "clean": "rm -rf dist coverage",
